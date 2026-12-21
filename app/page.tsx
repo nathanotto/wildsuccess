@@ -1,8 +1,12 @@
-import { loadVdGate } from '@/lib/vd/access'
+import { isVdHost, loadVdGate } from '@/lib/vd/access'
+import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 
 export default async function Home() {
+  const headerStore = await headers()
+  if (isVdHost(headerStore.get('x-forwarded-host') || headerStore.get('host'))) redirect('/vd')
+
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')

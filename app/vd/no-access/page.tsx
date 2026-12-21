@@ -6,7 +6,7 @@ export default function NoAccessPage() {
   async function signOut() {
     const supabase = createClient()
     await supabase.auth.signOut()
-    window.location.href = '/login?next=/vd'
+    window.location.href = '/vd/login'
   }
 
   return (

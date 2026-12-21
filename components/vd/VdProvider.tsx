@@ -28,9 +28,9 @@ interface VdContextValue {
 
 const VdContext = createContext<VdContextValue | null>(null)
 
-export function VdProvider({ me, children }: { me: VdMe; children: React.ReactNode }) {
-  const [state, setState] = useState<Board | null>(null)
-  const [loading, setLoading] = useState(true)
+export function VdProvider({ me, children, initial, simulate }: { me: VdMe; children: React.ReactNode; initial?: Board; simulate?: (body: Record<string, unknown>, board: Board) => Board }) {
+  const [state, setState] = useState<Board | null>(initial ?? null)
+  const [loading, setLoading] = useState(!initial)
   const [notice, setNotice] = useState('')
 
   const reload = useCallback(async () => {
@@ -46,6 +46,7 @@ export function VdProvider({ me, children }: { me: VdMe; children: React.ReactNo
   }, [])
 
   useEffect(() => {
+    if (initial) return
     let cancelled = false
     fetch('/api/vd/state').then(async res => {
       const data = await res.json().catch(() => ({}))
@@ -60,9 +61,14 @@ export function VdProvider({ me, children }: { me: VdMe; children: React.ReactNo
       }
     })
     return () => { cancelled = true }
-  }, [])
+  }, [initial])
 
   const act = useCallback(async (body: Record<string, unknown>) => {
+    if (simulate && state) {
+      const next = simulate(body, state)
+      setState(next)
+      return { ok: true, data: { claimed_count: 1 } }
+    }
     const res = await fetch('/api/vd/actions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -78,9 +84,9 @@ export function VdProvider({ me, children }: { me: VdMe; children: React.ReactNo
       setNotice(typeof data.error === 'string' ? data.error : 'That did not save.')
       return { ok: false, data }
     }
-    await reload()
+    if (!initial) await reload()
     return { ok: true, data }
-  }, [reload])
+  }, [reload, initial, simulate, state])
 
   return (
     <VdContext.Provider value={{ me, state, loading, notice, setNotice, reload, act }}>

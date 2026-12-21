@@ -56,15 +56,8 @@ export async function POST(request: Request) {
     const account = await findUserByEmail(sb, email)
     let vdOnly = true
     if (account) {
-      const { data: profile } = await sb.from('user_profiles').select('app_role, communication_preferences').eq('id', account.id).maybeSingle()
-      const { count } = await sb
-        .from('mission_participants')
-        .select('mission_id', { count: 'exact', head: true })
-        .eq('user_id', account.id)
-      if (profile?.app_role === 'admin' || profile?.app_role === 'full' || (count ?? 0) > 0) vdOnly = false
-      if (profile?.communication_preferences?.invitation_emails === false) {
-        // Still create the membership. The link works without the email.
-      }
+      const { data: prior } = await sb.from('vd_members').select('vd_only').eq('user_id', account.id).maybeSingle()
+      if (prior?.vd_only === false) vdOnly = false
     }
 
     const row = {
@@ -83,32 +76,28 @@ export async function POST(request: Request) {
     const { data: invitation, error } = await query
     if (error || !invitation) return NextResponse.json({ error: error?.message || 'Could not invite.' }, { status: 500 })
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
+    const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || ''
+    const local = host.startsWith('localhost') || host.startsWith('127.0.0.1')
+    const appUrl = local ? `http://${host}` : 'https://vd.wildsuccess.co'
     const acceptUrl = account
-      ? `${appUrl}/login?next=/vd`
+      ? `${appUrl}/vd/login?next=/vd`
       : `${appUrl}/vd/invitations/accept?token=${invitation.invite_token}`
 
     let emailSent = false
-    let skipEmail = false
-    if (account) {
-      const { data: profile } = await sb.from('user_profiles').select('communication_preferences').eq('id', account.id).maybeSingle()
-      if (profile?.communication_preferences?.invitation_emails === false) skipEmail = true
-    }
-    if (!skipEmail) {
-      try {
-        await sendEmail({
-          to: email,
-          subject: `${resolved.actor.label} invited you to Vote Daily`,
-          html: `
-            <p>${resolved.actor.label} invited you to the Vote Daily workspace on Wild Success.</p>
-            <p>You will sign in with this email. The workspace is private.</p>
-            <p><a href="${acceptUrl}" style="display:inline-block;padding:10px 20px;background:${COLORS.primary};color:#fff;text-decoration:none;border-radius:6px;font-weight:600;">Open Vote Daily</a></p>
-          `,
-        })
-        emailSent = true
-      } catch (err) {
-        console.error('Vote Daily invitation email failed:', err)
-      }
+    try {
+      await sendEmail({
+        to: email,
+        from: 'Vote Daily <noreply@wildsuccess.co>',
+        subject: `${resolved.actor.label} invited you to Vote Daily`,
+        html: `
+          <p>${resolved.actor.label} invited you to Vote Daily.</p>
+          <p>Sign in with this email. Vote Daily is the shared workspace for this mission.</p>
+          <p><a href="${acceptUrl}" style="display:inline-block;padding:10px 20px;background:${COLORS.primary};color:#fff;text-decoration:none;border-radius:6px;font-weight:600;">Open Vote Daily</a></p>
+        `,
+      })
+      emailSent = true
+    } catch (err) {
+      console.error('Vote Daily invitation email failed:', err)
     }
 
     await writeLog(sb, resolved.actor, 'invite', `Invited ${displayName}.`, invitation.id)

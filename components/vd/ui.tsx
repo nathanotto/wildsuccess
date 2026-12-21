@@ -1,40 +1,43 @@
-import type { CSSProperties } from 'react'
+'use client'
+
+import type { CSSProperties, ReactNode } from 'react'
+import { COLORS } from '@/lib/theme'
 
 export const pageStyle: CSSProperties = {
-  maxWidth: 720,
+  maxWidth: 1080,
   margin: '0 auto',
-  padding: '4px 20px 72px',
+  padding: '8px 20px 80px',
 }
 
 export const h1Style: CSSProperties = {
-  fontSize: 16,
-  fontWeight: 600,
+  fontSize: 20,
+  fontWeight: 700,
   margin: '18px 0 4px',
-  color: '#2D2A26',
+  color: COLORS.text,
+}
+
+export const sectionStyle: CSSProperties = { marginTop: 22 }
+
+export const sectionTitleStyle: CSSProperties = {
+  fontSize: 14,
+  fontWeight: 700,
+  color: COLORS.text,
+  margin: '0 0 8px',
 }
 
 export const ledeStyle: CSSProperties = {
   fontSize: 13,
-  color: '#8A8578',
-  margin: '0 0 18px',
+  color: COLORS.muted,
+  margin: '0 0 16px',
   lineHeight: 1.45,
-}
-
-export const sectionStyle: CSSProperties = { marginTop: 26 }
-
-export const sectionTitleStyle: CSSProperties = {
-  fontSize: 13,
-  fontWeight: 600,
-  color: '#2D2A26',
-  margin: '0 0 8px',
 }
 
 export const cardStyle: CSSProperties = {
   background: '#FFFFFF',
-  border: '1px solid #F0EDE6',
+  border: '1px solid #E8E4DC',
   borderRadius: 12,
   padding: '12px 14px',
-  marginBottom: 8,
+  boxShadow: '0 1px 2px rgba(45,42,38,0.04)',
 }
 
 export const inputStyle: CSSProperties = {
@@ -45,12 +48,12 @@ export const inputStyle: CSSProperties = {
   border: '1px solid #E8E4DC',
   fontSize: 13,
   fontFamily: 'inherit',
-  color: '#2D2A26',
+  color: COLORS.text,
   background: '#FFFFFF',
 }
 
 export const primaryButtonStyle: CSSProperties = {
-  background: '#B8552E',
+  background: COLORS.primary,
   color: '#FFFFFF',
   border: 'none',
   borderRadius: 8,
@@ -62,8 +65,8 @@ export const primaryButtonStyle: CSSProperties = {
 }
 
 export const quietButtonStyle: CSSProperties = {
-  background: 'transparent',
-  color: '#2D2A26',
+  background: '#FFFFFF',
+  color: COLORS.text,
   border: '1px solid #E8E4DC',
   borderRadius: 8,
   padding: '6px 10px',
@@ -77,26 +80,51 @@ export const textButtonStyle: CSSProperties = {
   background: 'none',
   border: 'none',
   padding: 0,
-  color: '#B8552E',
+  color: COLORS.primary,
   fontSize: 13,
   fontWeight: 600,
   cursor: 'pointer',
   fontFamily: 'inherit',
 }
 
-export const labelStyle: CSSProperties = {
-  display: 'block',
-  fontSize: 12,
-  fontWeight: 600,
-  color: '#2D2A26',
-  marginBottom: 4,
+export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <div
+      onClick={onClose}
+      style={{
+        position: 'fixed', inset: 0, background: 'rgba(45,42,38,0.28)',
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        padding: 16, zIndex: 40,
+      }}
+    >
+      <div
+        role="dialog"
+        aria-label={title}
+        onClick={event => event.stopPropagation()}
+        style={{
+          width: 'min(520px, 100%)', background: '#FFFFFF', borderRadius: 16,
+          border: '1px solid #E8E4DC', padding: '18px 18px 16px',
+          boxShadow: '0 12px 40px rgba(45,42,38,0.12)', maxHeight: '90vh', overflow: 'auto',
+        }}
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}>
+          <h2 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>{title}</h2>
+          <button type="button" onClick={onClose} style={textButtonStyle}>Close</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
 }
 
-export function Field({ label, children }: { label: string; children: React.ReactNode }) {
+export function Pill({ children, color = COLORS.muted }: { children: ReactNode; color?: string }) {
   return (
-    <label style={{ display: 'block', marginBottom: 10 }}>
-      <span style={labelStyle}>{label}</span>
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', borderRadius: 999,
+      border: `1px solid ${color}33`, background: `${color}12`, color,
+      fontSize: 11, fontWeight: 600, padding: '2px 8px', marginRight: 6, marginTop: 4,
+    }}>
       {children}
-    </label>
+    </span>
   )
 }

@@ -1,4 +1,4 @@
-import { loadVdGate } from '@/lib/vd/access'
+import { isVdHost, loadVdGate } from '@/lib/vd/access'
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
@@ -14,10 +14,7 @@ function isVdPath(pathname: string) {
 
 function vdOnlyMayOpen(pathname: string) {
   if (isVdPath(pathname)) return true
-  if (pathname === '/login' || pathname === '/signup') return true
-  if (pathname.startsWith('/invitations')) return true
   if (pathname.startsWith('/api/vd')) return true
-  if (pathname.startsWith('/api/invitations')) return true
   if (pathname.startsWith('/auth')) return true
   return false
 }
@@ -43,6 +40,8 @@ export async function middleware(request: NextRequest) {
   )
 
   const pathname = request.nextUrl.pathname
+  const host = request.headers.get('x-forwarded-host') || request.headers.get('host')
+  const vdHost = isVdHost(host)
   const { data: { user } } = await supabase.auth.getUser()
   const gate = user ? await loadVdGate(supabase, user.id) : null
 
@@ -53,24 +52,36 @@ export async function middleware(request: NextRequest) {
     return response
   }
 
-  if (!user && isVdPath(pathname) && !pathname.startsWith('/vd/invitations')) {
+  function redirectTo(pathnameTo: string, search = '') {
     const url = request.nextUrl.clone()
-    url.pathname = '/login'
-    url.searchParams.set('next', `${pathname}${request.nextUrl.search}`)
+    url.pathname = pathnameTo
+    url.search = search
     return finish(NextResponse.redirect(url))
+  }
+
+  if (vdHost) {
+    if (pathname === '/login' || pathname === '/signup') {
+      return redirectTo('/vd/login', request.nextUrl.search)
+    }
+    if (pathname === '/' || isAppPath(pathname)) {
+      return redirectTo(user ? '/vd' : '/vd/login')
+    }
+    if (pathname.startsWith('/api/') && !pathname.startsWith('/api/vd')) {
+      return finish(NextResponse.json({ error: 'This host only serves Vote Daily.' }, { status: 403 }))
+    }
+  }
+
+  const previewOpen = process.env.VD_UI_PREVIEW === '1' && pathname === '/vd/preview'
+  if (!user && isVdPath(pathname) && !pathname.startsWith('/vd/invitations') && pathname !== '/vd/login' && !previewOpen) {
+    return redirectTo('/vd/login', `?next=${encodeURIComponent(`${pathname}${request.nextUrl.search}`)}`)
   }
 
   if (!user && pathname.startsWith('/map')) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/login'
-    return finish(NextResponse.redirect(url))
+    return redirectTo('/login')
   }
 
   if (user && gate?.restrictToVd && pathname === '/') {
-    const url = request.nextUrl.clone()
-    url.pathname = '/vd'
-    url.search = ''
-    return finish(NextResponse.redirect(url))
+    return redirectTo('/vd')
   }
 
   if (user && gate?.restrictToVd && !vdOnlyMayOpen(pathname) && (isAppPath(pathname) || pathname.startsWith('/api/'))) {
@@ -80,26 +91,17 @@ export async function middleware(request: NextRequest) {
         { status: 403 },
       ))
     }
-    const url = request.nextUrl.clone()
-    url.pathname = '/vd'
-    url.search = ''
-    return finish(NextResponse.redirect(url))
+    return redirectTo('/vd')
   }
 
-  if (user && (pathname === '/login' || pathname === '/signup')) {
+  if (user && (pathname === '/login' || pathname === '/signup' || pathname === '/vd/login')) {
     const next = request.nextUrl.searchParams.get('next')
-    const url = request.nextUrl.clone()
-    url.search = ''
-    if (gate?.restrictToVd) {
-      url.pathname = '/vd'
-    } else if (next && next.startsWith('/vd') && !next.startsWith('//')) {
+    if (pathname === '/vd/login' || gate?.restrictToVd || vdHost) return redirectTo('/vd')
+    if (next && next.startsWith('/vd') && !next.startsWith('//')) {
       const target = new URL(next, request.url)
-      url.pathname = target.pathname
-      url.search = target.search
-    } else {
-      url.pathname = '/map'
+      return redirectTo(target.pathname, target.search)
     }
-    return finish(NextResponse.redirect(url))
+    return redirectTo('/map')
   }
 
   return supabaseResponse

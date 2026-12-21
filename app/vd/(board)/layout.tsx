@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 export default async function BoardLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) redirect('/login?next=/vd')
+  if (!user) redirect('/vd/login?next=/vd')
 
   const gate = await loadVdGate(supabase, user.id)
   if (!gate.isMember) redirect('/vd/no-access')

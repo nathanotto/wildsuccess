@@ -56,17 +56,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Invitation already used.' }, { status: 410 })
   }
 
-  const { data: profile } = await sb.from('user_profiles').select('app_role').eq('id', user.id).maybeSingle()
-  const { count } = await sb
-    .from('mission_participants')
-    .select('mission_id', { count: 'exact', head: true })
-    .eq('user_id', user.id)
-  const vdOnly = !(profile?.app_role === 'admin' || profile?.app_role === 'full' || (count ?? 0) > 0)
-
   const { error } = await sb.from('vd_members').update({
     user_id: user.id,
     status: 'active',
-    vd_only: vdOnly,
     accepted_at: new Date().toISOString(),
   }).eq('id', invitation.id)
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })

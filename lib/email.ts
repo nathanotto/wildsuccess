@@ -10,9 +10,10 @@ interface SendEmailParams {
   to: string
   subject: string
   html: string
+  from?: string
 }
 
-export async function sendEmail({ to, subject, html }: SendEmailParams) {
+export async function sendEmail({ to, subject, html, from }: SendEmailParams) {
   const override = process.env.EMAIL_OVERRIDE
   const actualTo = override || to
   const actualHtml = override
@@ -20,7 +21,7 @@ export async function sendEmail({ to, subject, html }: SendEmailParams) {
     : html
 
   const { data, error } = await getResend().emails.send({
-    from: 'Wild Success <noreply@wildsuccess.co>',
+    from: from || 'Wild Success <noreply@wildsuccess.co>',
     to: actualTo,
     subject: override ? `[DEBUG] ${subject}` : subject,
     html: actualHtml,

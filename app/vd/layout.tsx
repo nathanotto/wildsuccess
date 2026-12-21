@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: 'Vote Daily · Wild Success',
+  title: 'Vote Daily',
   description: 'The Vote Daily collaboration workspace.',
 }
 
