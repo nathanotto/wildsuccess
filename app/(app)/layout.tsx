@@ -1,3 +1,4 @@
+import { loadVdGate } from '@/lib/vd/access'
 import { createClient } from '@/lib/supabase/server'
 import { redirect } from 'next/navigation'
 import AppLayoutShell from './AppLayoutShell'
@@ -14,6 +15,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     .single()
 
   const appRole = (profile as Record<string, unknown>)?.app_role as string ?? 'mission_collaborator'
+
+  const gate = await loadVdGate(supabase, user.id)
+  if (gate.restrictToVd) redirect('/vd')
 
   // Mission collaborators skip the intake/setup check — they only need /plan
   // For full/admin users, only redirect to setup if intake is explicitly 'not_started'
