@@ -97,6 +97,14 @@ export async function persistWrites(
     } else if (write.kind === 'insert_factor') {
       const { error } = await sb.from('vd_factors').insert(write.factor)
       if (error) throw new Error(error.message)
+    } else if (write.kind === 'delete_factor') {
+      const current = await sb.from('vd_factors').select('*').eq('id', write.id).maybeSingle()
+      if (current.error) throw new Error(current.error.message)
+      if (!current.data || current.data.version !== write.expectedVersion) {
+        return { ok: false, error: 'version_conflict', item: current.data }
+      }
+      const removed = await sb.from('vd_factors').delete().eq('id', write.id).eq('version', write.expectedVersion)
+      if (removed.error) throw new Error(removed.error.message)
     } else if (write.kind === 'update_factor') {
       const saved = await versionedUpdate(sb, 'vd_factors', 'id', write.factor.id, write.expectedVersion, {
         factor_type: write.factor.factor_type,

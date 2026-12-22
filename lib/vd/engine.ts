@@ -24,6 +24,7 @@ export type Write =
   | { kind: 'update_goal'; goal: Goal; expectedVersion: number }
   | { kind: 'insert_factor'; factor: Factor }
   | { kind: 'update_factor'; factor: Factor; expectedVersion: number }
+  | { kind: 'delete_factor'; id: string; expectedVersion: number }
   | { kind: 'insert_coa'; coa: Coa }
   | { kind: 'update_coa'; coa: Coa; expectedVersion: number }
   | { kind: 'set_links'; coa_id: string; factor_ids: string[] }
@@ -138,6 +139,8 @@ export function applyAction(input: {
   if (name === 'close_experiment') return closeExperiment()
   if (name === 'update_goal') return updateGoal()
   if (name === 'create_steps') return createSteps()
+  if (name === 'delete_factor') return deleteFactor()
+  if (name === 'unclaim_action') return unclaimAction()
   return fail(400, 'Unknown action.')
 
   function upsertFactor(): ActionResult {
@@ -612,5 +615,37 @@ export function applyAction(input: {
     }
     log('create_steps', `Added ${created.length} open ${created.length === 1 ? 'step' : 'steps'} under ${coaPhrase(coa)}.`, 'coa', coa.id)
     return succeed({ commitments: created, factors: factorsForCoa(state, coa.id) })
+  }
+
+  function deleteFactor(): ActionResult {
+    if (typeof action.factor_id !== 'string' || !action.factor_id) return fail(400, 'Send a factor_id.')
+    const current = state.factors.find(factor => factor.id === action.factor_id)
+    if (!current) return fail(404, 'Factor not found.')
+    const conflict = versionError(current, action.version)
+    if (conflict) return conflict
+    state.factors = state.factors.filter(factor => factor.id !== current.id)
+    state.links = state.links.filter(link => link.factor_id !== current.id)
+    writes.push({ kind: 'delete_factor', id: current.id, expectedVersion: current.version })
+    log('delete_factor', `Removed ${current.title}.`, 'factor', current.id)
+    return succeed({ factor_id: current.id })
+  }
+
+  function unclaimAction(): ActionResult {
+    if (typeof action.commitment_id !== 'string' || !action.commitment_id) return fail(400, 'Send a commitment_id.')
+    const current = state.commitments.find(item => item.id === action.commitment_id)
+    if (!current) return fail(404, 'Commitment not found.')
+    const conflict = versionError(current, action.version)
+    if (conflict) return conflict
+    if (current.person_id !== actor.userId) return fail(403, 'You can only release your own commitment.')
+    if (current.status !== 'claimed') return fail(400, 'Only a claimed step can be released.')
+    const expected = current.version
+    current.person_id = null
+    current.status = 'open'
+    current.claimed_at = null
+    current.version += 1
+    current.updated_at = iso
+    writes.push({ kind: 'update_commitment', commitment: { ...current }, expectedVersion: expected })
+    log('unclaim_action', `Released "${current.title}".`, 'commitment', current.id)
+    return succeed({ commitment: current })
   }
 }

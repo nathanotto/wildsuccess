@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from 'react'
 import { formatWhen } from '@/lib/vd/weeks'
-import { useVd } from './VdProvider'
 import { cardStyle, h1Style, inputStyle, ledeStyle, pageStyle, primaryButtonStyle, quietButtonStyle, sectionStyle, sectionTitleStyle } from './ui'
 
 interface MemberRow {
@@ -23,7 +22,6 @@ interface TokenRow {
 }
 
 export default function SettingsScreen() {
-  const { me } = useVd()
   const [members, setMembers] = useState<MemberRow[]>([])
   const [tokens, setTokens] = useState<TokenRow[]>([])
   const [email, setEmail] = useState('')
@@ -113,8 +111,7 @@ export default function SettingsScreen() {
   return (
     <main style={pageStyle}>
       <h1 style={h1Style}>Settings</h1>
-      <p style={ledeStyle}>People who can open this workspace, and the token for your own agent. Signed in as {me.displayName}.</p>
-      {error && <p style={{ ...ledeStyle, color: '#C4504A' }}>{error}</p>}
+      {error && <p style={{ fontSize: 13, color: '#C4504A' }}>{error}</p>}
 
       <section style={sectionStyle}>
         <h2 style={sectionTitleStyle}>People</h2>
@@ -147,14 +144,11 @@ export default function SettingsScreen() {
       </section>
 
       <section style={sectionStyle}>
-        <h2 style={sectionTitleStyle}>Your agent token</h2>
-        <p style={ledeStyle}>
-          A token lets your agent read and write this workspace as you. Writes show as “{me.displayName}&apos;s agent for {me.displayName}”. It cannot act as anyone else. You can revoke it here.
-        </p>
+        <h2 style={sectionTitleStyle}>Agent token</h2>
         <button type="button" style={primaryButtonStyle} onClick={mint}>Generate token</button>
         {freshToken && (
           <div style={{ ...cardStyle, marginTop: 10 }}>
-            <div style={{ fontSize: 13, marginBottom: 6 }}>Copy this token now. It will not be shown again.</div>
+            <div style={{ fontSize: 13, marginBottom: 6 }}>Copy this token now.</div>
             <input readOnly value={freshToken} aria-label="New agent token" style={inputStyle} onFocus={e => e.currentTarget.select()} />
           </div>
         )}

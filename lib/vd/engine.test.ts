@@ -256,6 +256,28 @@ test('markdown includes versions, links, and coverage', () => {
   assert.match(md, /Nathan/)
 })
 
+test('a factor can be removed and a claim can be released', () => {
+  let state = blank()
+  const factor = ok(run(state, { action: 'upsert_factor', factor_type: 'driver', title: 'A free Thursday' }))
+  state = factor.state
+  const id = (factor.response.factor as { id: string }).id
+  const removed = ok(run(state, { action: 'delete_factor', factor_id: id, version: 1 }))
+  assert.equal(removed.state.factors.length, 0)
+
+  const again = ok(run(blank(), { action: 'upsert_factor', factor_type: 'fact', title: 'The call is Thursday' }))
+  const coa = ok(run(again.state, {
+    action: 'upsert_action', do_text: 'send the note', in_order_to: 'confirm the time', placement: 'now',
+    factor_ids: [(again.response.factor as { id: string }).id],
+  }))
+  const claimed = ok(run(coa.state, {
+    action: 'commit_action', coa_id: (coa.response.coa as { id: string }).id, title: 'Send the note',
+  }))
+  const commitment = claimed.response.commitment as { id: string; version: number }
+  const released = ok(run(claimed.state, { action: 'unclaim_action', commitment_id: commitment.id, version: commitment.version }))
+  assert.equal((released.response.commitment as { status: string; person_id: string | null }).status, 'open')
+  assert.equal((released.response.commitment as { person_id: string | null }).person_id, null)
+})
+
 test('baseline set keeps the factors and records who set it', () => {
   let state = blank()
   const factor = ok(run(state, { action: 'upsert_factor', factor_type: 'fact', title: 'There are 12 principles' }))

@@ -41,8 +41,7 @@ function LoginForm() {
     <main style={{ minHeight: '100vh', background: '#FAFAF7', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
       <div style={{ width: 360, background: '#fff', border: '1px solid #E8E4DC', borderRadius: 16, padding: '32px 28px', boxShadow: '0 8px 24px rgba(45,42,38,0.06)' }}>
         <div style={{ fontSize: 13, fontWeight: 700, color: COLORS.primary, marginBottom: 6 }}>Vote Daily</div>
-        <h1 style={{ fontSize: 20, fontWeight: 700, margin: '0 0 6px' }}>Sign in</h1>
-        <p style={{ fontSize: 13, color: COLORS.muted, margin: '0 0 20px' }}>The shared workspace for this mission.</p>
+        <h1 style={{ fontSize: 20, fontWeight: 700, margin: '0 0 20px' }}>Sign in</h1>
         <form onSubmit={handleSubmit}>
           <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Email</label>
           <input type="email" value={email} onChange={e => setEmail(e.target.value)} required style={input} />

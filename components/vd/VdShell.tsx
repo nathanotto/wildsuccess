@@ -3,11 +3,11 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
-import { Menu, Pencil, X } from 'lucide-react'
+import { Menu, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { COLORS } from '@/lib/theme'
 import { useVd } from './VdProvider'
-import { Modal, inputStyle, primaryButtonStyle, textButtonStyle } from './ui'
+import { textButtonStyle } from './ui'
 
 const NAV = [
   { href: '/vd', label: 'Action' },
@@ -19,12 +19,11 @@ const NAV = [
 
 export default function VdShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
-  const { me, state, loading, notice, setNotice, act } = useVd()
+  const { me, state, notice, act } = useVd()
   const [menuOpen, setMenuOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const [line1, setLine1] = useState('')
   const [line2, setLine2] = useState('')
-  const [saving, setSaving] = useState(false)
 
   function active(href: string) {
     if (href === '/vd') return pathname === '/vd'
@@ -45,13 +44,12 @@ export default function VdShell({ children }: { children: React.ReactNode }) {
 
   async function saveGoal() {
     if (!state) return
-    setSaving(true)
-    const result = await act({ action: 'update_goal', version: state.goal.version, line1, line2 })
-    setSaving(false)
-    if (result.ok) {
+    if (line1 === state.goal.line1 && line2 === state.goal.line2) {
       setEditing(false)
-      setNotice('Goal updated. It stays at the top of every screen.')
+      return
     }
+    const result = await act({ action: 'update_goal', version: state.goal.version, line1, line2 })
+    if (result.ok) setEditing(false)
   }
 
   return (
@@ -68,13 +66,9 @@ export default function VdShell({ children }: { children: React.ReactNode }) {
       `}</style>
       <header style={{ position: 'sticky', top: 0, zIndex: 20, background: '#FFFFFF', borderBottom: '1px solid #F0EDE6' }}>
         <div style={{ maxWidth: 1080, margin: '0 auto', padding: '8px 16px', display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Link href="/vd" style={{ color: COLORS.primary, fontWeight: 700, fontSize: 14, textDecoration: 'none', marginRight: 6 }}>
-            Vote Daily
-          </Link>
+          <Link href="/vd" style={{ color: COLORS.primary, fontWeight: 700, fontSize: 14, textDecoration: 'none', marginRight: 6 }}>Vote Daily</Link>
           <nav className="vd-tabs">
-            {NAV.map(item => (
-              <Link key={item.href} href={item.href} style={tabStyle(active(item.href))}>{item.label}</Link>
-            ))}
+            {NAV.map(item => <Link key={item.href} href={item.href} style={tabStyle(active(item.href))}>{item.label}</Link>)}
           </nav>
           <div style={{ flex: 1 }} />
           <span style={{ fontSize: 12, color: COLORS.muted }}>{me.displayName}</span>
@@ -90,36 +84,59 @@ export default function VdShell({ children }: { children: React.ReactNode }) {
           ))}
         </div>
         <div style={{ background: '#FAFAF7', borderTop: '1px solid #F0EDE6' }}>
-          <div style={{ maxWidth: 1080, margin: '0 auto', padding: '8px 16px 10px', display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}>
-            <div>
-              <div style={{ fontSize: 15, fontWeight: 700, color: state?.goal.line1 ? COLORS.text : '#B5B0A8', lineHeight: 1.3 }}>
-                {loading ? 'Loading the board.' : (state?.goal.line1 || 'The value this serves')}
+          <div style={{ maxWidth: 1080, margin: '0 auto', padding: '8px 16px 10px' }}>
+            {editing ? (
+              <div>
+                <input
+                  value={line1}
+                  onChange={e => setLine1(e.target.value)}
+                  onKeyDown={e => { if (e.key === 'Enter') saveGoal(); if (e.key === 'Escape') setEditing(false) }}
+                  placeholder="Add the value…"
+                  aria-label="Value"
+                  autoFocus
+                  style={goalInput}
+                />
+                <input
+                  value={line2}
+                  onChange={e => setLine2(e.target.value)}
+                  onBlur={saveGoal}
+                  onKeyDown={e => { if (e.key === 'Enter') saveGoal(); if (e.key === 'Escape') setEditing(false) }}
+                  placeholder="Add the outcome…"
+                  aria-label="Outcome"
+                  style={{ ...goalInput, marginTop: 4, fontWeight: 400, fontSize: 13 }}
+                />
               </div>
-              <div style={{ fontSize: 13, color: state?.goal.line2 ? COLORS.muted : '#C4BFB4', marginTop: 1 }}>
-                {state?.goal.line2 || 'The concrete outcome'}
-              </div>
-            </div>
-            {state && (
-              <button type="button" aria-label="Edit goal" onClick={startEdit} style={{ background: 'none', border: 'none', color: COLORS.muted, cursor: 'pointer', padding: 4 }}>
-                <Pencil size={15} />
+            ) : (
+              <button type="button" onClick={startEdit} style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', cursor: 'text', width: '100%', fontFamily: 'inherit' }}>
+                <div style={{ fontSize: 15, fontWeight: 700, color: state?.goal.line1 ? COLORS.text : '#B5B0A8', lineHeight: 1.3 }}>
+                  {state?.goal.line1 || 'Add the value…'}
+                </div>
+                <div style={{ fontSize: 13, color: state?.goal.line2 ? COLORS.muted : '#C4BFB4', marginTop: 1 }}>
+                  {state?.goal.line2 || 'Add the outcome…'}
+                </div>
               </button>
             )}
           </div>
           {notice && <div style={{ maxWidth: 1080, margin: '0 auto', padding: '0 16px 8px', fontSize: 13, color: COLORS.muted }}>{notice}</div>}
         </div>
       </header>
-      {editing && (
-        <Modal title="Edit goal" onClose={() => setEditing(false)}>
-          <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>The value</label>
-          <input value={line1} onChange={e => setLine1(e.target.value)} style={{ ...inputStyle, marginBottom: 10 }} />
-          <label style={{ display: 'block', fontSize: 12, fontWeight: 600, marginBottom: 4 }}>The concrete outcome</label>
-          <input value={line2} onChange={e => setLine2(e.target.value)} style={{ ...inputStyle, marginBottom: 12 }} />
-          <button type="button" onClick={saveGoal} disabled={saving} style={primaryButtonStyle}>{saving ? 'Saving…' : 'Save goal'}</button>
-        </Modal>
-      )}
       {children}
     </div>
   )
+}
+
+const goalInput = {
+  width: '100%',
+  boxSizing: 'border-box' as const,
+  padding: '4px 0',
+  border: 'none',
+  borderBottom: '1px solid #E8E4DC',
+  fontSize: 15,
+  fontWeight: 700,
+  fontFamily: 'inherit',
+  color: '#2D2A26',
+  background: 'transparent',
+  outline: 'none',
 }
 
 function tabStyle(on: boolean) {
